@@ -1,0 +1,18 @@
+[project]
+name = "framegrep"
+version = "0.1.0"
+description = "grep for your footage: local semantic search over video, by what you see and what's said."
+readme = "README.md"
+license = { text = "MIT" }
+requires-python = ">=3.10"
+dependencies = ["torch", "open_clip_torch", "faster-whisper", "numpy", "pillow"]
+
+[project.scripts]
+framegrep = "framegrep.cli:main"
+
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.package-data]
+framegrep = ["web/*"]

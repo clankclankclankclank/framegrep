@@ -1,0 +1,67 @@
+"""Local web UI: stdlib HTTP server, JSON search API, thumbnails and Range-capable video streaming."""
+import json, mimetypes, os, re
+from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
+from pathlib import Path
+from urllib.parse import urlparse, parse_qs
+from . import db as dbm
+from .search import Index
+
+WEB = Path(__file__).parent / "web"
+
+def make_handler(conn, index):
+    class H(BaseHTTPRequestHandler):
+        def log_message(self, *a): pass
+
+        def _send(self, code, body, ctype="application/json", extra=None):
+            self.send_response(code)
+            self.send_header("Content-Type", ctype); self.send_header("Content-Length", str(len(body)))
+            for k, v in (extra or {}).items(): self.send_header(k, v)
+            self.end_headers(); self.wfile.write(body)
+
+        def do_GET(self):
+            u = urlparse(self.path); qs = parse_qs(u.query)
+            if u.path == "/": return self._send(200, (WEB / "index.html").read_bytes(), "text/html; charset=utf-8")
+            if u.path == "/api/search":
+                q = (qs.get("q") or [""])[0].strip()
+                res = index.search(q) if q else []
+                return self._send(200, json.dumps(res).encode())
+            if u.path == "/api/stats":
+                s = {"videos": len(index.videos), "frames": len(index.meta),
+                     "lines": conn.execute("SELECT COUNT(*) FROM lines").fetchone()[0]}
+                return self._send(200, json.dumps(s).encode())
+            m = re.fullmatch(r"/thumb/(\d+)/(\d+)", u.path)
+            if m:
+                f = dbm.HOME / "thumbs" / m[1] / f"{int(m[2]):06d}.jpg"
+                if f.exists(): return self._send(200, f.read_bytes(), "image/jpeg", {"Cache-Control": "max-age=86400"})
+            m = re.fullmatch(r"/video/(\d+)", u.path)
+            if m and int(m[1]) in index.videos: return self._video(index.videos[int(m[1])]["path"])
+            self._send(404, b"not found", "text/plain")
+
+        def _video(self, path):
+            size = os.path.getsize(path); start, end = 0, size - 1
+            rng = self.headers.get("Range")
+            if rng and (r := re.match(r"bytes=(\d*)-(\d*)", rng)):
+                if r[1]: start = int(r[1])
+                if r[2]: end = min(int(r[2]), size - 1)
+                code = 206
+            else: code = 200
+            self.send_response(code)
+            self.send_header("Content-Type", mimetypes.guess_type(path)[0] or "video/mp4")
+            self.send_header("Accept-Ranges", "bytes"); self.send_header("Content-Length", str(end - start + 1))
+            if code == 206: self.send_header("Content-Range", f"bytes {start}-{end}/{size}")
+            self.end_headers()
+            try:
+                with open(path, "rb") as f:
+                    f.seek(start); left = end - start + 1
+                    while left > 0:
+                        chunk = f.read(min(1 << 20, left))
+                        if not chunk: break
+                        self.wfile.write(chunk); left -= len(chunk)
+            except (BrokenPipeError, ConnectionResetError): pass
+    return H
+
+def serve(conn, host="127.0.0.1", port=8420):
+    srv = ThreadingHTTPServer((host, port), make_handler(conn, Index(conn)))
+    print(f"framegrep UI on http://{host}:{port}  (Ctrl+C to stop)")
+    try: srv.serve_forever()
+    except KeyboardInterrupt: pass

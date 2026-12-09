@@ -1,0 +1,41 @@
+"""Lazy model loading. CLIP on the best available device, Whisper via faster-whisper."""
+import torch
+
+_clip = None
+CLIP_NAME, CLIP_PRETRAINED = "ViT-B-32", "laion2b_s34b_b79k"
+
+def device():
+    if torch.backends.mps.is_available(): return "mps"
+    if torch.cuda.is_available(): return "cuda"
+    return "cpu"
+
+def clip():
+    global _clip
+    if _clip is None:
+        import open_clip
+        model, _, preprocess = open_clip.create_model_and_transforms(CLIP_NAME, pretrained=CLIP_PRETRAINED)
+        tok = open_clip.get_tokenizer(CLIP_NAME)
+        model = model.to(device()).eval()
+        _clip = (model, preprocess, tok)
+    return _clip
+
+@torch.no_grad()
+def embed_images(images):
+    model, preprocess, _ = clip()
+    x = torch.stack([preprocess(i) for i in images]).to(device())
+    v = model.encode_image(x)
+    return torch.nn.functional.normalize(v, dim=-1).cpu().numpy().astype("float32")
+
+@torch.no_grad()
+def embed_text(text):
+    model, _, tok = clip()
+    v = model.encode_text(tok([text]).to(device()))
+    return torch.nn.functional.normalize(v, dim=-1).cpu().numpy().astype("float32")[0]
+
+_whisper = None
+def whisper(size="base"):
+    global _whisper
+    if _whisper is None:
+        from faster_whisper import WhisperModel
+        _whisper = WhisperModel(size, device="cpu", compute_type="int8")
+    return _whisper
