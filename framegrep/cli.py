@@ -1,23 +1,42 @@
-import argparse, json, shutil, sys
+import argparse, json, math, shutil, sys
 from pathlib import Path
-from . import db as dbm, indexer
+from . import db as dbm
+
+def positive_float(value):
+    number = float(value)
+    if not math.isfinite(number) or number <= 0:
+        raise argparse.ArgumentTypeError('must be a finite positive number')
+    return number
+
+def positive_int(value):
+    number = int(value)
+    if number <= 0:
+        raise argparse.ArgumentTypeError('must be positive')
+    return number
+
 
 def main(argv=None):
     ap = argparse.ArgumentParser(prog="framegrep", description="grep for your footage")
     sub = ap.add_subparsers(dest="cmd", required=True)
     a = sub.add_parser("index", help="index a video or a folder of videos")
-    a.add_argument("path"); a.add_argument("--fps", type=float, default=1.0)
+    a.add_argument("path"); a.add_argument("--fps", type=positive_float, default=1.0)
     a.add_argument("--whisper", default="base", help="tiny|base|small|medium")
     s = sub.add_parser("search", help="search from the terminal")
-    s.add_argument("query"); s.add_argument("-n", type=int, default=10); s.add_argument("--json", action="store_true")
+    s.add_argument("query"); s.add_argument("-n", type=positive_int, default=10); s.add_argument("--json", action="store_true")
     v = sub.add_parser("serve", help="open the local web UI")
     v.add_argument("--port", type=int, default=8420)
     c = sub.add_parser("clip", help="cut a clip: framegrep clip VIDEO START END -o out.mp4")
     c.add_argument("video"); c.add_argument("start", type=float); c.add_argument("end", type=float); c.add_argument("-o", default="clip.mp4")
     args = ap.parse_args(argv)
-    if not shutil.which("ffmpeg"): sys.exit("ffmpeg not found on PATH")
-    conn = dbm.connect()
+    if args.cmd in ("index", "clip") and not shutil.which("ffmpeg"):
+        ap.error("ffmpeg not found on PATH")
+    if args.cmd == "serve" and not 1 <= args.port <= 65535:
+        ap.error("port must be between 1 and 65535")
+    if args.cmd == "clip" and (not math.isfinite(args.start) or not math.isfinite(args.end) or not 0 <= args.start < args.end):
+        ap.error("clip requires finite timestamps with 0 <= start < end")
+    conn = dbm.connect() if args.cmd != "clip" else None
     if args.cmd == "index":
+        from . import indexer
         for f in indexer.scan(args.path): indexer.index_video(conn, f, args.fps, args.whisper)
     elif args.cmd == "search":
         from .search import Index
