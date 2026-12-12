@@ -23,6 +23,12 @@ def connect():
     db = sqlite3.connect(HOME / "index.db", check_same_thread=False)
     db.execute("PRAGMA foreign_keys=ON")
     db.executescript(SCHEMA)
+    # External-content FTS must track cascaded deletes as well as inserts.
+    db.executescript("""
+    CREATE TRIGGER IF NOT EXISTS lines_delete AFTER DELETE ON lines BEGIN
+      INSERT INTO lines_fts(lines_fts,rowid,text) VALUES (\'delete\',old.id,old.text);
+    END;
+    """)
     return db
 
 def thumb_dir(video_id):
