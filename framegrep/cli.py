@@ -30,6 +30,8 @@ def main(argv=None):
     args = ap.parse_args(argv)
     if args.cmd in ("index", "clip") and not shutil.which("ffmpeg"):
         ap.error("ffmpeg not found on PATH")
+    if args.cmd == "index" and not shutil.which("ffprobe"):
+        ap.error("ffprobe not found on PATH")
     if args.cmd == "serve" and not 1 <= args.port <= 65535:
         ap.error("port must be between 1 and 65535")
     if args.cmd == "clip" and (not math.isfinite(args.start) or not math.isfinite(args.end) or not 0 <= args.start < args.end):
