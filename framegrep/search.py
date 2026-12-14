@@ -45,9 +45,10 @@ class Index:
                 b["visual"], b["t"], b["n"] = sim, t, n
         for rank, (vid, t0, t1, text, _) in enumerate(self._speech(q, pool)):
             b = bucket(vid, t0)
-            if b["sr"] is None: b["sr"] = rank
-            b["speech"], b["text"] = True, text
-            if b["visual"] is None: b["t"], b["n"] = t0, int(t0) + 1
+            if b["sr"] is None:
+                b["sr"] = rank
+                b["speech"], b["text"] = True, text
+                if b["visual"] is None: b["t"], b["n"] = t0, int(t0) + 1
         for b in buckets.values():
             b["score"] = sum(1 / (60 + r) for r in (b["vr"], b["sr"]) if r is not None)
         out = sorted(buckets.values(), key=lambda c: -c["score"])[:limit]
