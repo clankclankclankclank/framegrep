@@ -9,7 +9,7 @@ class Index:
         self.reload()
 
     def reload(self):
-        rows = self.conn.execute("SELECT id,video_id,t,n,vec FROM frames ORDER BY id").fetchall()
+        rows = self.conn.execute("SELECT f.id,f.video_id,f.t,f.n,f.vec FROM frames f JOIN videos v ON v.id=f.video_id WHERE v.status='done' ORDER BY f.id").fetchall()
         self.meta = [(r[1], r[2], r[3]) for r in rows]
         self.mat = np.frombuffer(b"".join(r[4] for r in rows), dtype="float32").reshape(len(rows), -1) if rows else np.zeros((0, 512), "float32")
         self.videos = {r[0]: {"id": r[0], "path": r[1], "duration": r[2]}
@@ -26,8 +26,8 @@ class Index:
         if not terms: return []
         match = " OR ".join(f'"{t}"' for t in terms)
         rows = self.conn.execute(
-            "SELECT l.video_id,l.t0,l.t1,l.text,bm25(lines_fts) FROM lines_fts JOIN lines l ON l.id=lines_fts.rowid "
-            "WHERE lines_fts MATCH ? ORDER BY bm25(lines_fts) LIMIT ?", (match, k)).fetchall()
+            "SELECT l.video_id,l.t0,l.t1,l.text,bm25(lines_fts) FROM lines_fts JOIN lines l ON l.id=lines_fts.rowid JOIN videos v ON v.id=l.video_id "
+            "WHERE lines_fts MATCH ? AND v.status='done' ORDER BY bm25(lines_fts) LIMIT ?", (match, k)).fetchall()
         return rows
 
     def search(self, q, limit=24, pool=200, merge_within=4.0):
