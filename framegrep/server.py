@@ -38,7 +38,13 @@ def make_handler(conn, index):
             self._send(404, b"not found", "text/plain")
 
         def _video(self, path):
-            size = os.path.getsize(path); start, end = 0, size - 1
+            try:
+                if not os.path.isfile(path):
+                    raise FileNotFoundError(path)
+                size = os.path.getsize(path)
+            except OSError:
+                return self._send(404, b"video unavailable", "text/plain")
+            start, end = 0, size - 1
             rng = self.headers.get("Range")
             if rng:
                 r = re.fullmatch(r"bytes=(\d*)-(\d*)", rng)
