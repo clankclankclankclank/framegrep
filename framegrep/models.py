@@ -33,9 +33,11 @@ def embed_text(text):
     return torch.nn.functional.normalize(v, dim=-1).cpu().numpy().astype("float32")[0]
 
 _whisper = None
+_whisper_size = None
 def whisper(size="base"):
-    global _whisper
-    if _whisper is None:
+    global _whisper, _whisper_size
+    if _whisper is None or _whisper_size != size:
         from faster_whisper import WhisperModel
         _whisper = WhisperModel(size, device="cpu", compute_type="int8")
+        _whisper_size = size
     return _whisper
