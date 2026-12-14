@@ -36,6 +36,8 @@ def main(argv=None):
         ap.error("port must be between 1 and 65535")
     if args.cmd == "clip" and (not math.isfinite(args.start) or not math.isfinite(args.end) or not 0 <= args.start < args.end):
         ap.error("clip requires finite timestamps with 0 <= start < end")
+    if args.cmd == "index" and not Path(args.path).expanduser().exists():
+        ap.error("input path does not exist")
     conn = dbm.connect() if args.cmd != "clip" else None
     if args.cmd == "index":
         from . import indexer
