@@ -40,9 +40,20 @@ def make_handler(conn, index):
         def _video(self, path):
             size = os.path.getsize(path); start, end = 0, size - 1
             rng = self.headers.get("Range")
-            if rng and (r := re.match(r"bytes=(\d*)-(\d*)", rng)):
-                if r[1]: start = int(r[1])
-                if r[2]: end = min(int(r[2]), size - 1)
+            if rng:
+                r = re.fullmatch(r"bytes=(\d*)-(\d*)", rng)
+                if r and (r[1] or r[2]) and size:
+                    if r[1]:
+                        start = int(r[1])
+                        if r[2]: end = min(int(r[2]), size - 1)
+                    elif int(r[2]) > 0:
+                        start = max(0, size - int(r[2]))
+                    else:
+                        start = size
+                else:
+                    start = size
+                if start >= size or end < start:
+                    return self._send(416, b"", "text/plain", {"Content-Range": f"bytes */{size}", "Accept-Ranges": "bytes"})
                 code = 206
             else: code = 200
             self.send_response(code)
