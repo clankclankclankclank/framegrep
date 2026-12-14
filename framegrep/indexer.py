@@ -22,7 +22,7 @@ def load_audio(path):
 
 def scan(folder):
     p = Path(folder).expanduser()
-    files = [p] if p.is_file() else sorted(f for f in p.rglob("*") if f.suffix.lower() in VIDEO_EXT)
+    files = [p] if p.is_file() else sorted(f for f in p.rglob("*") if f.is_file() and f.suffix.lower() in VIDEO_EXT)
     return [f.resolve() for f in files]
 
 def index_video(conn, path, fps=1.0, whisper_size="base", log=print):
