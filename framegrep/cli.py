@@ -38,6 +38,10 @@ def main(argv=None):
         ap.error("clip requires finite timestamps with 0 <= start < end")
     if args.cmd == "index" and not Path(args.path).expanduser().exists():
         ap.error("input path does not exist")
+    if args.cmd == "search":
+        args.query = args.query.strip()
+        if not args.query:
+            ap.error("search query must not be empty")
     conn = dbm.connect() if args.cmd != "clip" else None
     if args.cmd == "index":
         from . import indexer
