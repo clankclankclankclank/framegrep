@@ -47,7 +47,11 @@ def index_video(conn, path, fps=1.0, whisper_size="base", log=print):
     B = 64
     for i in range(0, len(files), B):
         batch = files[i:i + B]
-        vecs = models.embed_images([Image.open(f).convert("RGB") for f in batch])
+        images = []
+        for f in batch:
+            with Image.open(f) as image:
+                images.append(image.convert("RGB"))
+        vecs = models.embed_images(images)
         conn.executemany("INSERT INTO frames(video_id,t,n,vec) VALUES(?,?,?,?)",
                          [(vid, (i + k) / fps, i + k + 1, vecs[k].tobytes()) for k in range(len(batch))])
         print(f"\r  embedded {min(i + B, len(files))}/{len(files)}", end="", file=sys.stderr, flush=True)
