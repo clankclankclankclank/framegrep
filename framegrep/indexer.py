@@ -8,7 +8,7 @@ VIDEO_EXT = {".mp4", ".mov", ".mkv", ".webm", ".avi", ".m4v"}
 
 def probe(path):
     out = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration:stream=codec_type",
-                          "-of", "json", str(path)], capture_output=True, text=True)
+                          "-of", "json", str(path)], capture_output=True, text=True, check=True)
     j = json.loads(out.stdout or "{}")
     kinds = {s["codec_type"] for s in j.get("streams", [])}
     return float(j.get("format", {}).get("duration", 0) or 0), "audio" in kinds, "video" in kinds
