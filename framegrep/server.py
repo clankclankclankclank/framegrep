@@ -82,3 +82,4 @@ def serve(conn, host="127.0.0.1", port=8420):
     print(f"framegrep UI on http://{host}:{port}  (Ctrl+C to stop)")
     try: srv.serve_forever()
     except KeyboardInterrupt: pass
+    finally: srv.server_close()
