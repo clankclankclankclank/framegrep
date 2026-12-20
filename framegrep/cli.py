@@ -1,4 +1,5 @@
 import argparse, json, math, shutil, sys
+from contextlib import closing
 from pathlib import Path
 from . import db as dbm
 
@@ -48,7 +49,8 @@ def main(argv=None):
         for f in indexer.scan(args.path): indexer.index_video(conn, f, args.fps, args.whisper)
     elif args.cmd == "search":
         from .search import Index
-        res = Index(conn).search(args.query, limit=args.n)
+        with closing(conn):
+            res = Index(conn).search(args.query, limit=args.n)
         if args.json: print(json.dumps(res, indent=2))
         else:
             for r in res:
