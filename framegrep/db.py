@@ -15,6 +15,7 @@ CREATE INDEX IF NOT EXISTS frames_video ON frames(video_id);
 CREATE TABLE IF NOT EXISTS lines(
   id INTEGER PRIMARY KEY, video_id INTEGER REFERENCES videos(id) ON DELETE CASCADE,
   t0 REAL, t1 REAL, text TEXT);
+CREATE INDEX IF NOT EXISTS lines_video_time ON lines(video_id,t0,t1);
 CREATE VIRTUAL TABLE IF NOT EXISTS lines_fts USING fts5(text, content='lines', content_rowid='id');
 """
 
