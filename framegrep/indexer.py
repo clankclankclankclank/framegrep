@@ -1,5 +1,5 @@
 """Resumable indexing: ffmpeg -> sampled frames -> CLIP vectors, plus Whisper transcript."""
-import subprocess, json, shutil, sys
+import subprocess, json, shutil, sys, math
 from pathlib import Path
 from PIL import Image
 from . import db as dbm, models
@@ -26,6 +26,8 @@ def scan(folder):
     return [f.resolve() for f in files]
 
 def index_video(conn, path, fps=1.0, whisper_size="base", log=print):
+    if not math.isfinite(fps) or fps <= 0:
+        raise ValueError("fps must be finite and positive")
     st = path.stat()
     row = conn.execute("SELECT id,size,mtime,status FROM videos WHERE path=?", (str(path),)).fetchone()
     if row and row[1] == st.st_size and row[2] == st.st_mtime and row[3] == "done":
