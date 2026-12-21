@@ -8,10 +8,14 @@ VIDEO_EXT = {".mp4", ".mov", ".mkv", ".webm", ".avi", ".m4v"}
 
 def probe(path):
     out = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration:stream=codec_type",
-                          "-of", "json", str(path)], capture_output=True, text=True, check=True)
+                          "-of", "json", str(path)], capture_output=True, text=True, check=True, timeout=60)
     j = json.loads(out.stdout or "{}")
     kinds = {s["codec_type"] for s in j.get("streams", [])}
-    return float(j.get("format", {}).get("duration", 0) or 0), "audio" in kinds, "video" in kinds
+    try:
+        duration = float(j.get("format", {}).get("duration") or 0)
+    except (TypeError, ValueError):
+        duration = 0
+    return duration if math.isfinite(duration) and duration > 0 else 0, "audio" in kinds, "video" in kinds
 
 def load_audio(path):
     """Decode to 16 kHz mono float32 with ffmpeg (avoids PyAV version issues)."""

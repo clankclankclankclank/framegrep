@@ -33,3 +33,9 @@ class IndexingTests(unittest.TestCase):
     def test_scan_follows_file_aliases_once(self):
         (self.path.parent / "alias.mp4").symlink_to(self.path)
         self.assertEqual(indexer.scan(self.path.parent), [self.path.resolve()])
+
+    def test_unknown_duration_keeps_video_stream(self):
+        with patch.object(indexer.subprocess, "run") as run:
+            run.return_value.stdout = '{"format":{"duration":"N/A"},"streams":[{"codec_type":"video"}]}'
+            self.assertEqual(indexer.probe(self.path), (0, False, True))
+            self.assertEqual(run.call_args.kwargs["timeout"], 60)
