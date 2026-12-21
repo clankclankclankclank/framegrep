@@ -83,3 +83,12 @@ class MediaTests(unittest.TestCase):
 
     def test_many_repeated_search_terms(self):
         self.assertEqual(self.index._speech("word " * 10000, 10), [])
+
+    def test_top_k_matches_stable_full_sort(self):
+        import numpy as np
+        scores = np.random.default_rng(7).integers(0, 8, 4096).astype("float32")
+        self.index.mat = scores[:, None]
+        with patch("framegrep.models.embed_text", return_value=np.ones(1)):
+            for k in (1, 200, len(scores)):
+                actual = [i for i, _ in self.index._visual("test", k)]
+                self.assertEqual(actual, np.argsort(-scores, kind="stable")[:k].tolist())

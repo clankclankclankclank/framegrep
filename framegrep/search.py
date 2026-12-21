@@ -18,7 +18,17 @@ class Index:
     def _visual(self, q, k):
         if not len(self.mat): return []
         sims = self.mat @ models.embed_text(q)
-        top = np.argsort(-sims)[:k]
+        if k <= 0:
+            return []
+        if len(sims) <= k:
+            top = np.argsort(-sims, kind="stable")[:k]
+        else:
+            # Include the first frame IDs at the cutoff for deterministic ties.
+            cutoff = np.partition(sims, len(sims) - k)[len(sims) - k]
+            higher = np.flatnonzero(sims > cutoff)
+            tied = np.flatnonzero(sims == cutoff)[:k - len(higher)]
+            candidates = np.concatenate((higher, tied))
+            top = candidates[np.argsort(-sims[candidates], kind="stable")]
         return [(int(i), float(sims[i])) for i in top]
 
     def _speech(self, q, k):
