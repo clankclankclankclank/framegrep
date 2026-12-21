@@ -52,3 +52,12 @@ class MediaTests(unittest.TestCase):
         self.assertEqual(self.request(Range="bytes=0-")[0], 416)
         self.path.unlink()
         self.assertEqual(self.request()[0], 404)
+
+    def test_ranges(self):
+        for value, body in [("bytes=-3", b"789"), ("bytes=8-20", b"89"), ("Bytes=0-2", b"012")]:
+            code, headers, result = self.request(Range=value)
+            self.assertEqual((code, result), (206, body))
+            self.assertEqual(int(headers["Content-Length"]), len(body))
+        for value in ["bytes=10-", "bytes=3-2", "bytes=-0", "bytes=" + "9" * 5000 + "-"]:
+            code, headers, _ = self.request(Range=value)
+            self.assertEqual((code, headers["Content-Range"]), (416, "bytes */10"))

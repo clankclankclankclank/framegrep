@@ -59,7 +59,7 @@ def make_handler(conn, index):
             start, end = 0, size - 1
             rng = self.headers.get("Range")
             if rng and self.command != "HEAD":
-                r = re.fullmatch(r"bytes=(\d*)-(\d*)", rng)
+                r = re.fullmatch(r"bytes=([0-9]{0,20})-([0-9]{0,20})", rng.strip(), re.I)
                 if r and (r[1] or r[2]) and size:
                     if r[1]:
                         start = int(r[1])
