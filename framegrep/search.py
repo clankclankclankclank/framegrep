@@ -24,10 +24,12 @@ class Index:
     def _speech(self, q, k):
         terms = re.findall(r"\w+", q.lower())
         if not terms: return []
-        match = " OR ".join(f'"{t}"' for t in terms)
+        # Bound the FTS expression depth, preserving first occurrence order.
+        unique = list(dict.fromkeys(terms))[:256]
+        match = " OR ".join(f'"{t}"' for t in unique)
         rows = self.conn.execute(
             "SELECT l.video_id,l.t0,l.t1,l.text,bm25(lines_fts) FROM lines_fts JOIN lines l ON l.id=lines_fts.rowid JOIN videos v ON v.id=l.video_id "
-            "WHERE lines_fts MATCH ? AND v.status='done' ORDER BY bm25(lines_fts) LIMIT ?", (match, k)).fetchall()
+            "WHERE lines_fts MATCH ? AND v.status='done' ORDER BY bm25(lines_fts), l.id LIMIT ?", (match, k)).fetchall()
         return rows
 
     def search(self, q, limit=24, pool=200, merge_within=4.0):

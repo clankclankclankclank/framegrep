@@ -80,3 +80,6 @@ class MediaTests(unittest.TestCase):
         for query in ("q=" + "a" * 2049, "x=1&" * 40):
             self.assertEqual(self.request("/api/search?" + query)[0], 400)
         self.assertEqual(self.request("/api/search?q=%20")[2], b"[]")
+
+    def test_many_repeated_search_terms(self):
+        self.assertEqual(self.index._speech("word " * 10000, 10), [])
