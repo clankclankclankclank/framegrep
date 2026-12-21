@@ -29,3 +29,7 @@ class IndexingTests(unittest.TestCase):
         self.assertEqual(thumb.read_bytes(), b"old")
         self.assertEqual(self.conn.execute("SELECT status FROM videos").fetchone(), ("done",))
         self.assertFalse(self.conn.in_transaction)
+
+    def test_scan_follows_file_aliases_once(self):
+        (self.path.parent / "alias.mp4").symlink_to(self.path)
+        self.assertEqual(indexer.scan(self.path.parent), [self.path.resolve()])
