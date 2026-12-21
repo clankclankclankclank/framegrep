@@ -69,3 +69,9 @@ class MediaTests(unittest.TestCase):
         self.assertEqual(self.request("/thumb/2/1")[0], 404)
         self.assertEqual(self.request("/thumb/1/2")[0], 404)
         self.assertEqual(self.request("/video/" + "1" * 5000)[0], 404)
+
+    def test_stats_ignore_pending_transcripts(self):
+        self.conn.execute("INSERT INTO videos(id,path) VALUES(2,'pending')")
+        self.conn.executemany("INSERT INTO lines(video_id,text) VALUES(?,?)", [(1, "one"), (2, "two")])
+        self.conn.commit()
+        self.assertEqual(json.loads(self.request("/api/stats")[2]), {"videos": 1, "lines": 1, "frames": 0})

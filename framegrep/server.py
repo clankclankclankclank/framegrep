@@ -32,7 +32,9 @@ def make_handler(conn, index):
                 return self._send(200, json.dumps(res).encode())
             if u.path == "/api/stats":
                 s = {"videos": len(index.videos), "frames": len(index.meta),
-                     "lines": conn.execute("SELECT COUNT(*) FROM lines").fetchone()[0]}
+                     "lines": conn.execute(
+                         "SELECT COUNT(*) FROM lines l JOIN videos v ON l.video_id=v.id WHERE v.status='done'"
+                     ).fetchone()[0]}
                 return self._send(200, json.dumps(s).encode())
             m = re.fullmatch(r"/thumb/([0-9]{1,19})/([0-9]{1,19})", u.path)
             if m and int(m[1]) in index.videos:
