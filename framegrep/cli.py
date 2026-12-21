@@ -46,7 +46,10 @@ def main(argv=None):
     conn = dbm.connect() if args.cmd != "clip" else None
     if args.cmd == "index":
         from . import indexer
-        for f in indexer.scan(args.path): indexer.index_video(conn, f, args.fps, args.whisper)
+        with closing(conn):
+            for f in indexer.scan(args.path):
+                with conn:
+                    indexer.index_video(conn, f, args.fps, args.whisper)
     elif args.cmd == "search":
         from .search import Index
         with closing(conn):
@@ -58,7 +61,9 @@ def main(argv=None):
                 m, sec = divmod(int(r["t"]), 60)
                 print(f"[{tag}] {Path(r['video']).name} @ {m}:{sec:02d}  {(r['text'] or '')[:70]}")
     elif args.cmd == "serve":
-        from .server import serve; serve(conn, port=args.port)
+        from .server import serve
+        with closing(conn):
+            serve(conn, port=args.port)
     elif args.cmd == "clip":
         import subprocess
         subprocess.run(["ffmpeg", "-y", "-v", "error", "-ss", str(args.start), "-to", str(args.end), "-i", args.video,

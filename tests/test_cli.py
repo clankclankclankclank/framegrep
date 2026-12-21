@@ -33,6 +33,13 @@ class SearchCommandTests(unittest.TestCase):
         module.Index.return_value.search.assert_called_once_with("whiteboard", limit=10)
         self.assertEqual(output.getvalue().strip(), "[]")
 
+    def test_server_failure_closes_database(self):
+        with patch.object(cli.dbm, "connect") as connect:
+            with patch("framegrep.server.serve", side_effect=OSError("busy")):
+                with self.assertRaises(OSError):
+                    cli.main(["serve"])
+            connect.return_value.close.assert_called_once()
+
 
 if __name__ == "__main__":
     unittest.main()
