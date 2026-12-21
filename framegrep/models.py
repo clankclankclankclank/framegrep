@@ -1,5 +1,8 @@
 """Lazy model loading. CLIP on the best available device, Whisper via faster-whisper."""
 
+from threading import Lock
+
+_clip_lock = Lock()
 _clip = None
 CLIP_NAME, CLIP_PRETRAINED = "ViT-B-32", "laion2b_s34b_b79k"
 
@@ -10,6 +13,11 @@ def device():
     return "cpu"
 
 def clip():
+    with _clip_lock:
+        return _load_clip()
+
+
+def _load_clip():
     global _clip
     if _clip is None:
         import open_clip
