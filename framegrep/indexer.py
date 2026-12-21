@@ -32,10 +32,10 @@ def index_video(conn, path, fps=1.0, whisper_size="base", log=print):
     row = conn.execute("SELECT id,size,mtime,status FROM videos WHERE path=?", (str(path),)).fetchone()
     if row and row[1] == st.st_size and row[2] == st.st_mtime and row[3] == "done":
         log(f"skip   {path.name} (already indexed)"); return row[0]
-    if row:  # changed or interrupted: start clean
-        conn.execute("DELETE FROM videos WHERE id=?", (row[0],)); shutil.rmtree(dbm.HOME / "thumbs" / str(row[0]), ignore_errors=True)
     dur, has_audio, has_video = probe(path)
     if not has_video: log(f"skip   {path.name} (no video stream)"); return None
+    if row:  # changed or interrupted: start clean
+        conn.execute("DELETE FROM videos WHERE id=?", (row[0],)); shutil.rmtree(dbm.HOME / "thumbs" / str(row[0]), ignore_errors=True)
     vid = conn.execute("INSERT INTO videos(path,size,mtime,duration) VALUES(?,?,?,?)",
                        (str(path), st.st_size, st.st_mtime, dur)).lastrowid
     conn.commit()
