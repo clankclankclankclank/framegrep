@@ -75,3 +75,8 @@ class MediaTests(unittest.TestCase):
         self.conn.executemany("INSERT INTO lines(video_id,text) VALUES(?,?)", [(1, "one"), (2, "two")])
         self.conn.commit()
         self.assertEqual(json.loads(self.request("/api/stats")[2]), {"videos": 1, "lines": 1, "frames": 0})
+
+    def test_query_budget(self):
+        for query in ("q=" + "a" * 2049, "x=1&" * 40):
+            self.assertEqual(self.request("/api/search?" + query)[0], 400)
+        self.assertEqual(self.request("/api/search?q=%20")[2], b"[]")

@@ -24,10 +24,16 @@ def make_handler(conn, index):
             self.do_GET()
 
         def do_GET(self):
-            u = urlparse(self.path); qs = parse_qs(u.query)
+            u = urlparse(self.path)
             if u.path == "/": return self._send(200, (WEB / "index.html").read_bytes(), "text/html; charset=utf-8")
             if u.path == "/api/search":
+                try:
+                    qs = parse_qs(u.query, max_num_fields=32)
+                except ValueError:
+                    return self._send(400, b"[]")
                 q = (qs.get("q") or [""])[0].strip()
+                if len(q) > 2048:
+                    return self._send(400, b"[]")
                 res = index.search(q) if q else []
                 return self._send(200, json.dumps(res).encode())
             if u.path == "/api/stats":
