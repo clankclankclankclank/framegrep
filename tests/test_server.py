@@ -45,3 +45,10 @@ class MediaTests(unittest.TestCase):
         code, headers, body = self.request(method="HEAD", Range="bytes=2-5")
         self.assertEqual((code, headers["Content-Length"], body), (200, "10", b""))
         self.assertEqual(self.request("/api/stats", "HEAD")[2], b"")
+
+    def test_missing_or_empty_video(self):
+        self.path.write_bytes(b"")
+        self.assertEqual(self.request()[2], b"")
+        self.assertEqual(self.request(Range="bytes=0-")[0], 416)
+        self.path.unlink()
+        self.assertEqual(self.request()[0], 404)

@@ -1,5 +1,5 @@
 """Local web UI: stdlib HTTP server, JSON search API, thumbnails and Range-capable video streaming."""
-import json, mimetypes, os, re
+import json, mimetypes, os, re, stat
 from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
 from pathlib import Path
 from urllib.parse import urlparse, parse_qs
@@ -46,9 +46,16 @@ def make_handler(conn, index):
             try:
                 if not os.path.isfile(path):
                     raise FileNotFoundError(path)
-                size = os.path.getsize(path)
+                stream = open(path, "rb")
             except OSError:
                 return self._send(404, b"video unavailable", "text/plain")
+            with stream:
+                info = os.fstat(stream.fileno())
+                if not stat.S_ISREG(info.st_mode):
+                    return self._send(404, b"video unavailable", "text/plain")
+                return self._stream(path, stream, info.st_size)
+
+        def _stream(self, path, f, size):
             start, end = 0, size - 1
             rng = self.headers.get("Range")
             if rng and self.command != "HEAD":
@@ -74,12 +81,13 @@ def make_handler(conn, index):
             self.end_headers()
             if self.command == "HEAD": return
             try:
-                with open(path, "rb") as f:
-                    f.seek(start); left = end - start + 1
-                    while left > 0:
-                        chunk = f.read(min(1 << 20, left))
-                        if not chunk: break
-                        self.wfile.write(chunk); left -= len(chunk)
+                f.seek(start)
+                left = end - start + 1
+                while left > 0:
+                    chunk = f.read(min(1 << 20, left))
+                    if not chunk: break
+                    self.wfile.write(chunk)
+                    left -= len(chunk)
             except (BrokenPipeError, ConnectionResetError): pass
     return H
 
