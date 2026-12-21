@@ -92,3 +92,9 @@ class MediaTests(unittest.TestCase):
             for k in (1, 200, len(scores)):
                 actual = [i for i, _ in self.index._visual("test", k)]
                 self.assertEqual(actual, np.argsort(-scores, kind="stable")[:k].tolist())
+
+    def test_speech_thumbnail_uses_actual_sampling_rate(self):
+        self.index.samples = {1: [(0, 1), (2, 2), (4, 3)]}
+        with patch.object(self.index, "_speech", return_value=[(1, 3.8, 5, "hello", 0)]):
+            self.assertEqual(self.index.search("hello")[0]["n"], 3)
+        self.assertEqual(self.index._nearest_frame(1, 100), 3)

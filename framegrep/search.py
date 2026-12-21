@@ -1,5 +1,6 @@
 """Hybrid search: CLIP cosine over frames + FTS5 BM25 over transcript, fused with reciprocal rank fusion."""
 import re
+from bisect import bisect_left
 import numpy as np
 from . import models
 
@@ -11,9 +12,21 @@ class Index:
     def reload(self):
         rows = self.conn.execute("SELECT f.id,f.video_id,f.t,f.n,f.vec FROM frames f JOIN videos v ON v.id=f.video_id WHERE v.status='done' ORDER BY f.id").fetchall()
         self.meta = [(r[1], r[2], r[3]) for r in rows]
+        self.samples = {}
+        for vid, timestamp, number in self.meta:
+            self.samples.setdefault(vid, []).append((timestamp, number))
+        for samples in self.samples.values():
+            samples.sort()
         self.mat = np.frombuffer(b"".join(r[4] for r in rows), dtype="float32").reshape(len(rows), -1) if rows else np.zeros((0, 512), "float32")
         self.videos = {r[0]: {"id": r[0], "path": r[1], "duration": r[2]}
                        for r in self.conn.execute("SELECT id,path,duration FROM videos WHERE status='done'")}
+
+    def _nearest_frame(self, vid, timestamp):
+        samples = self.samples.get(vid)
+        if not samples:
+            return int(timestamp) + 1
+        pos = bisect_left(samples, (timestamp,))
+        return min(samples[max(0, pos - 1):pos + 1], key=lambda s: abs(s[0] - timestamp))[1]
 
     def _visual(self, q, k):
         if not len(self.mat): return []
@@ -60,7 +73,7 @@ class Index:
             if b["sr"] is None:
                 b["sr"] = rank
                 b["speech"], b["text"] = True, text
-                if b["visual"] is None: b["t"], b["n"] = t0, int(t0) + 1
+                if b["visual"] is None: b["t"], b["n"] = t0, self._nearest_frame(vid, t0)
         for b in buckets.values():
             b["score"] = sum(1 / (60 + r) for r in (b["vr"], b["sr"]) if r is not None)
         out = sorted(buckets.values(), key=lambda c: -c["score"])[:limit]
