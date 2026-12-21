@@ -61,3 +61,11 @@ class MediaTests(unittest.TestCase):
         for value in ["bytes=10-", "bytes=3-2", "bytes=-0", "bytes=" + "9" * 5000 + "-"]:
             code, headers, _ = self.request(Range=value)
             self.assertEqual((code, headers["Content-Range"]), (416, "bytes */10"))
+
+    def test_thumbnail_visibility(self):
+        for vid in (1, 2):
+            (db.thumb_dir(vid) / "000001.jpg").write_bytes(b"thumb")
+        self.assertEqual(self.request("/thumb/1/1")[2], b"thumb")
+        self.assertEqual(self.request("/thumb/2/1")[0], 404)
+        self.assertEqual(self.request("/thumb/1/2")[0], 404)
+        self.assertEqual(self.request("/video/" + "1" * 5000)[0], 404)

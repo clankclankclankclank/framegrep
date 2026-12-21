@@ -34,11 +34,15 @@ def make_handler(conn, index):
                 s = {"videos": len(index.videos), "frames": len(index.meta),
                      "lines": conn.execute("SELECT COUNT(*) FROM lines").fetchone()[0]}
                 return self._send(200, json.dumps(s).encode())
-            m = re.fullmatch(r"/thumb/(\d+)/(\d+)", u.path)
-            if m:
+            m = re.fullmatch(r"/thumb/([0-9]{1,19})/([0-9]{1,19})", u.path)
+            if m and int(m[1]) in index.videos:
                 f = dbm.HOME / "thumbs" / m[1] / f"{int(m[2]):06d}.jpg"
-                if f.exists(): return self._send(200, f.read_bytes(), "image/jpeg", {"Cache-Control": "max-age=86400"})
-            m = re.fullmatch(r"/video/(\d+)", u.path)
+                try:
+                    image = f.read_bytes()
+                except OSError:
+                    return self._send(404, b"thumbnail unavailable", "text/plain")
+                return self._send(200, image, "image/jpeg", {"Cache-Control": "private, no-cache"})
+            m = re.fullmatch(r"/video/([0-9]{1,19})", u.path)
             if m and int(m[1]) in index.videos: return self._video(index.videos[int(m[1])]["path"])
             self._send(404, b"not found", "text/plain")
 
