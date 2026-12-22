@@ -1,3 +1,5 @@
+<img src="docs/logo.svg" alt="framegrep logo" width="88">
+
 # framegrep
 
 **grep for your footage.** Search hours of video by what you *see* and what's *said*, entirely on your own machine.
